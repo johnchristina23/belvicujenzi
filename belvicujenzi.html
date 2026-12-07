@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BelvicUjenzi – house plans from trusted specialists</title>
+<style>
+:root{--blue:#1d4ed8;--navy:#1e3a8a;--sky:#eff4ff;--ink:#14213d;--mute:#5b6b8c;--line:#d9e2f5;--or:#fdba74;--orink:#7c2d12}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:9;background:#fff;border-bottom:2px solid var(--blue);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px}
+.logo{font-weight:800;font-size:22px;color:var(--navy);margin-right:auto}.logo b{color:var(--blue)}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;cursor:pointer;border:1px solid var(--blue);background:#fff;color:var(--blue);padding:6px 14px;border-radius:999px}
+button.on,button.pri{background:var(--blue);color:#fff}
+button.sm{padding:2px 10px;font-size:13px;background:var(--or);border-color:var(--or);color:var(--orink)}
+main{max-width:1200px;margin:0 auto;padding:16px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px}
+.chips button{white-space:nowrap;padding:3px 12px;font-size:14px}
+.grid{columns:260px;column-gap:14px}
+.card{break-inside:avoid;margin:0 0 14px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
+.media{position:relative;overflow:hidden;background:var(--sky)}
+.media img,.media video{display:block;width:100%;height:auto}
+.wm{position:absolute;inset:-30%;transform:rotate(-30deg);color:#fffa;text-shadow:0 0 3px #0008;font-weight:700;font-size:15px;line-height:3.2;word-break:break-all;pointer-events:none;user-select:none;overflow:hidden}
+.meta{padding:8px 12px 10px;font-size:14px}.meta b{display:block;font-size:15px}
+.mute{color:var(--mute)}
+.by{color:var(--blue);cursor:pointer;background:none;border:0;padding:0;font:inherit}
+.list{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.panel{background:var(--sky);border:1px solid var(--line);border-radius:14px;padding:14px}
+.panel h3{margin:0}.tags{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.tags span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:1px 10px;font-size:13px}
+.lock{border:1px dashed var(--blue);border-radius:10px;padding:8px 10px;font-size:14px;color:var(--mute);background:#fff}
+form{display:grid;gap:8px;max-width:520px;margin-bottom:20px}
+input,select,textarea{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;width:100%}
+label{font-size:13px;color:var(--mute)}
+.note{background:var(--sky);border-left:4px solid var(--blue);border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+a{color:var(--blue)}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+</head><body>
+<header><div class="logo">Belvic<b>Ujenzi</b></div><nav id="nav"></nav></header>
+<main id="app"></main>
+<script>
+/* 1) Paste your Supabase project URL and anon (public) key. RLS protects the data. */
+const SB_URL='https://YOUR-PROJECT.supabase.co',SB_KEY='YOUR-ANON-KEY';
+const sb=supabase.createClient(SB_URL,SB_KEY);
+const $=(t,p,...k)=>{const e=document.createElement(t);if(p)for(const a in p){if(a==='class')e.className=p[a];else if(a.startsWith('on'))e[a]=p[a];else e.setAttribute(a,p[a])}for(const c of k.flat())if(c!=null&&c!==false)e.append(c);return e};
+const TAGS=['Modern','Traditional','Single-storey','Two-storey','Tiny home','Renovation','Interior'];
+const ROLES=['Architect','Builder / contractor','Interior designer','Structural engineer','Landscape designer'];
+const S={view:'gallery',tag:'All',by:'',posts:[],specs:[],user:null,mine:null,client:null,mine_posts:[],becoming:false,msg:''};
+const url=p=>sb.storage.from('media').getPublicUrl(p).data.publicUrl;
+const say=m=>{S.msg=m;render()};
+const go=v=>{S.view=v;S.msg='';render()};
+
+async function load(){
+  const [p,s,{data:{session}}]=await Promise.all([
+    sb.from('posts').select('id,title,tag,kind,path,specialists(username,role)').order('created_at',{ascending:false}),
+    sb.from('specialists').select('*,contacts(email,phone),posts(count)').eq('approved',true).order('username'),
+    sb.auth.getSession()]);
+  S.posts=(p.data||[]).filter(x=>x.specialists);S.specs=s.data||[];S.user=session?.user||null;
+  S.mine=S.client=null;S.mine_posts=[];
+  if(S.user){
+    const id=S.user.id;
+    S.mine=(await sb.from('specialists').select('*,contacts(email,phone)').eq('id',id).maybeSingle()).data;
+    S.client=(await sb.from('clients').select('verified').eq('id',id).maybeSingle()).data;
+    S.mine_posts=(await sb.from('posts').select('id,title,tag,kind,path').eq('owner',id)).data||[];
+  }
+  render();
+}
+
+function render(){
+  document.getElementById('nav').replaceChildren(...[['gallery','Gallery'],['services','Services'],['account',S.user?'My account':'Sign in']]
+    .map(([v,l])=>$('button',{class:S.view===v?'on':'',onclick:()=>{S.by='';go(v)}},l)));
+  const a=document.getElementById('app');a.replaceChildren();
+  if(S.msg)a.append($('div',{class:'note'},S.msg));
+  (S.view==='gallery'?gallery:S.view==='services'?services:account)(a);
+}
+
+function gallery(a){
+  const chips=$('div',{class:'chips'},...['All',...TAGS].map(t=>$('button',{class:S.tag===t?'on':'',onclick:()=>{S.tag=t;render()}},t)));
+  if(S.by)chips.append($('button',{class:'on',onclick:()=>{S.by='';render()}},'@'+S.by+' ✕'));
+  a.append(chips);
+  const items=S.posts.filter(p=>(S.tag==='All'||p.tag===S.tag)&&(!S.by||p.specialists.username===S.by));
+  if(!items.length){a.append($('p',{class:'mute'},'No plans here yet.'));return}
+  a.append($('div',{class:'grid'},...items.map(p=>{
+    const src=url(p.path),u=p.specialists.username;
+    const m=p.kind==='v'?$('video',{src,controls:'',preload:'metadata',playsinline:'',controlslist:'nodownload'}):$('img',{src,loading:'lazy',alt:p.title});
+    const box=$('div',{class:'media'},m);
+    if(p.kind==='v')box.append($('div',{class:'wm'},('@'+u+'  ').repeat(60)));
+    return $('div',{class:'card'},box,$('div',{class:'meta'},$('b',null,p.title),
+      $('button',{class:'by',onclick:()=>{S.by=u;S.tag='All';render()}},'@'+u),$('span',{class:'mute'},' · '+p.specialists.role)))})));
+}
+
+function services(a){
+  const ver=S.client?.verified;
+  if(!ver)a.append($('div',{class:'note'},'Contact details are shown to verified clients only. Sign in as a client and request verification to unlock them.'));
+  if(!S.specs.length){a.append($('p',{class:'mute'},'No specialists listed yet.'));return}
+  a.append($('div',{class:'list'},...S.specs.map(s=>{
+    const c=s.contacts;
+    const em=/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(c?.email||'')?c.email:'';
+    const ph=/^[+0-9 ()-]{6,20}$/.test(c?.phone||'')?c.phone:'';
+    const box=c?$('div',null,em&&$('div',null,'✉ ',$('a',{href:'mailto:'+em},em)),ph&&$('div',null,'☎ ',$('a',{href:'tel:'+ph.replace(/[^+0-9]/g,'')},ph)),!em&&!ph&&$('span',{class:'mute'},'No contact details added.'))
+      :ver?$('span',{class:'mute'},'No contact details added.'):$('div',{class:'lock'},'🔒 Unlocks after client verification.');
+    return $('div',{class:'panel'},$('h3',null,'@'+s.username),$('div',{class:'mute'},[s.role,s.city].filter(Boolean).join(' · ')),
+      $('div',{class:'tags'},...(s.services||[]).map(x=>$('span',null,x))),$('p',null,s.bio||''),box,
+      $('button',{class:'sm',style:'margin-top:10px',onclick:()=>{S.by=s.username;S.tag='All';go('gallery')}},'View work ('+(s.posts?.[0]?.count||0)+')'))})));
+}
+
+function account(a){
+  if(!S.user){
+    const f=$('form',{onsubmit:e=>e.preventDefault()},$('h2',null,'Sign in or create an account'),
+      $('label',null,'Email'),$('input',{name:'e',type:'email',required:'',autocomplete:'email'}),
+      $('label',null,'Password (at least 8 characters)'),$('input',{name:'p',type:'password',minlength:8,required:'',autocomplete:'current-password'}),
+      $('div',{style:'display:flex;gap:8px'},
+        $('button',{class:'pri',onclick:()=>auth(f,false)},'Sign in'),$('button',{onclick:()=>auth(f,true)},'Create account')));
+    a.append(f);return;
+  }
+  a.append($('button',{class:'sm',onclick:async()=>{await sb.auth.signOut();S.view='gallery';load()}},'Sign out'));
+  if(!S.mine&&!S.client&&!S.becoming){
+    a.append($('h2',null,'How will you use BelvicUjenzi?'),$('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},
+      $('button',{class:'pri',onclick:()=>{S.becoming=true;render()}},'I’m a specialist'),
+      $('button',{onclick:async()=>{const r=await sb.from('clients').insert({id:S.user.id});r.error?say(r.error.message):load()}},'I’m a client')));return;
+  }
+  if(S.client){a.append($('h2',null,'Client account'),$('p',null,S.client.verified?'✅ You are verified. Contact details are unlocked on the Services page.':'⏳ Verification pending. We will unlock contact details once we have checked your account.'));return}
+  profile(a);
+}
+
+async function auth(f,up){
+  const e=f.elements.e.value.trim(),p=f.elements.p.value;
+  if(!e||p.length<8)return say('Enter an email and a password of at least 8 characters.');
+  const r=up?await sb.auth.signUp({email:e,password:p}):await sb.auth.signInWithPassword({email:e,password:p});
+  if(r.error)return say(r.error.message);
+  if(up&&!r.data.session)return say('Check your email to confirm your account, then sign in.');
+  S.msg='';load();
+}
+
+function profile(a){
+  const sp=S.mine||{},c=sp.contacts||{};
+  const f=$('form',{onsubmit:e=>{e.preventDefault();saveProfile(f)}},$('h2',null,'Specialist profile'),
+    sp.id&&$('p',{class:'mute'},sp.approved?'✅ Approved and listed publicly.':'⏳ Awaiting approval. You can upload once approved.'),
+    $('label',null,'Username (3–20 letters, numbers or _ ; used in watermarks, cannot be changed)'),
+    $('input',{name:'u',value:sp.username||'',maxlength:20,required:'',...(sp.id?{readonly:''}:{})}),
+    $('label',null,'Role'),$('select',{name:'r',...(sp.id?{disabled:''}:{})},...ROLES.map(r=>$('option',sp.role===r?{selected:''}:null,r))),
+    $('label',null,'City or service area'),$('input',{name:'c',value:sp.city||'',maxlength:60}),
+    $('label',null,'Services (comma separated, up to 6)'),$('input',{name:'s',value:(sp.services||[]).join(', '),maxlength:160}),
+    $('label',null,'Short bio'),$('textarea',{name:'b',rows:3,maxlength:300},sp.bio||''),
+    $('label',null,'Contact email (verified clients only)'),$('input',{name:'e',type:'email',value:c.email||'',maxlength:80}),
+    $('label',null,'Contact phone (optional)'),$('input',{name:'p',value:c.phone||'',maxlength:20}),
+    $('button',{class:'pri',type:'submit'},'Save profile'));
+  a.append(f);
+  if(!sp.approved)return;
+  const up=$('form',{onsubmit:e=>{e.preventDefault();upload(up)}},$('h2',null,'Add to the gallery'),
+    $('label',null,'Image (watermarked automatically) or MP4/WebM video up to 20 MB'),
+    $('input',{name:'f',type:'file',accept:'image/*,video/mp4,video/webm',required:''}),
+    $('label',null,'Title'),$('input',{name:'t',maxlength:60,required:''}),
+    $('label',null,'Style'),$('select',{name:'g'},...TAGS.map(t=>$('option',null,t))),
+    $('button',{class:'pri',type:'submit'},'Upload'));
+  a.append(up,$('h3',null,'My uploads'),$('div',{class:'list'},...S.mine_posts.map(p=>
+    $('div',{class:'panel'},$('b',null,p.title),$('div',{class:'mute'},(p.kind==='v'?'Video':'Image')+' · '+p.tag),
+      $('button',{class:'sm',style:'margin-top:8px',onclick:()=>removePost(p)},'Delete')))));
+}
+
+async function saveProfile(f){
+  const v=n=>f.elements[n].value.trim(),id=S.user.id;
+  const row={city:v('c'),bio:v('b'),services:v('s').split(',').map(x=>x.trim()).filter(Boolean).slice(0,6)};
+  let r=S.mine?await sb.from('specialists').update(row).eq('id',id)
+    :await sb.from('specialists').insert({id,username:v('u').toLowerCase(),role:f.elements.r.value,...row});
+  if(!r.error)r=await sb.from('contacts').upsert({id,email:v('e'),phone:v('p')});
+  if(r.error)return say(r.error.code==='23505'?'That username is taken.':r.error.message);
+  S.becoming=false;S.msg='Profile saved.';load();
+}
+
+async function bake(file,name){
+  const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});
+  const k=Math.min(1,1400/Math.max(bmp.width,bmp.height)),w=Math.round(bmp.width*k),h=Math.round(bmp.height*k);
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(bmp,0,0,w,h);
+  const fs=Math.max(14,Math.round(w/30)),t='@'+name;
+  x.font='700 '+fs+'px system-ui,sans-serif';x.textBaseline='middle';x.lineWidth=2;
+  const tw=x.measureText(t).width+fs*3,span=Math.hypot(w,h);
+  x.save();x.translate(w/2,h/2);x.rotate(-Math.PI/6);
+  for(let r=0,y=-span;y<span;y+=fs*3.2,r++)for(let px=-span+(r%2?tw/2:0);px<span;px+=tw){
+    x.strokeStyle='rgba(0,0,0,.35)';x.fillStyle='rgba(255,255,255,.42)';x.strokeText(t,px,y);x.fillText(t,px,y)}
+  x.restore();
+  return new Promise(r=>c.toBlob(r,'image/jpeg',.82));
+}
+
+async function upload(f){
+  const file=f.elements.f.files[0],sp=S.mine;if(!file||!sp)return;
+  const vid=file.type==='video/mp4'||file.type==='video/webm';
+  if(!vid&&!file.type.startsWith('image/'))return say('Please choose an image, MP4 or WebM file.');
+  if(vid&&file.size>20*2**20)return say('Videos must be under 20 MB.');
+  say('Uploading…');
+  try{
+    const path=S.user.id+'/'+crypto.randomUUID()+'.'+(vid?(file.type==='video/webm'?'webm':'mp4'):'jpg');
+    const blob=vid?file:await bake(file,sp.username);
+    let r=await sb.storage.from('media').upload(path,blob,{contentType:vid?file.type:'image/jpeg'});
+    if(r.error)throw r.error;
+    r=await sb.from('posts').insert({owner:S.user.id,title:f.elements.t.value.trim().slice(0,60),tag:f.elements.g.value,kind:vid?'v':'i',path});
+    if(r.error){await sb.storage.from('media').remove([path]);throw r.error}
+    S.msg='Uploaded.';load();
+  }catch(e){say('Upload failed: '+(e.message||e))}
+}
+
+async function removePost(p){
+  if(!confirm('Delete this upload?'))return;
+  const r=await sb.from('posts').delete().eq('id',p.id);
+  if(r.error)return say(r.error.message);
+  await sb.storage.from('media').remove([p.path]);load();
+}
+
+sb.auth.onAuthStateChange(()=>load());
+render();load();
+</script></body></html>
